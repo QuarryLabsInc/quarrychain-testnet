@@ -20,14 +20,15 @@ Register at **https://governance.quarrychain.network/onboarding** once your node
 | Explorer | https://explorer.testnet.quarrychain.network |
 | Self-bond | 10,000 QRY minimum, from your EVM wallet |
 
-Downloads are on the [`testnet-a9913f1` release](../../releases/tag/testnet-a9913f1):
+Downloads are on the [`testnet-a9913f1` release](https://github.com/QuarryLabsInc/quarrychain-testnet/releases/tag/testnet-a9913f1):
 `quarrychaind-linux-amd64`, `genesis.json` and `SHA256SUMS`.
 
 ## Server
 
-- Linux x86_64, glibc 2.36 or newer (Debian 12, Ubuntu 22.04 or later).
+- Linux x86_64, glibc 2.34 or newer (Ubuntu 22.04+, Debian 12+).
 - 2+ vCPU, 4 GB+ RAM. A validator uses about 2.5 GB.
 - SSD, 200 GB to start. History grows about 0.35 GB a day.
+- `curl` and `jq` (`sudo apt install -y curl jq`).
 - Inbound TCP **26656** (p2p) open. JSON-RPC **8545** open for the portal's
   connection check; plain `http://` is fine. Keep CometBFT RPC (26657) on
   localhost.
@@ -115,7 +116,11 @@ quarrychaind comet show-validator    # consensus key: paste the whole JSON
 
 1. Fund your EVM wallet (for example MetaMask, network: RPC
    `https://rpc.testnet.quarrychain.network`, chain ID 13133, currency QRY)
-   with **10,100+ QRY**: 10,000 self-bond plus gas.
+   with **10,100+ QRY**: 10,000 self-bond plus gas. Get it by bridging mainnet
+   QRY from Ethereum at https://ico.quarrychain.network/bridge: lock QRY on
+   Ethereum and the same amount arrives as native QRY on the testnet. The
+   bridge is **one-way**: the locked QRY stays locked on Ethereum until mainnet
+   launch.
 2. Open https://governance.quarrychain.network/onboarding and connect the wallet.
 3. Step 1: your validator's name, website and description (stored on-chain).
 4. Step 2: pick your host. **RPC endpoint** is your node's JSON-RPC, for example
@@ -135,9 +140,29 @@ Each wallet and each consensus key can register only one validator.
   validator leaves the active set and earns nothing until it unjails.
 - **Moving servers:** stop the old node and make sure it can't restart
   **before** starting the new one with the same key.
-- **Leaving:** undelegate your self-bond through the staking precompile
-  (`0x0000000000000000000000000000000000000800`, `undelegate`). It returns
-  after the 1-day unbonding period.
+- **Jailed?** Fix the node and let it catch up (`catching_up: false`), then
+  unjail from the operator wallet through the slashing precompile. Allowed 10
+  minutes after jailing; only the validator's own wallet can send it:
+
+  ```bash
+  cast send 0x0000000000000000000000000000000000000806 "unjail(address)" \
+    <your-wallet-address> \
+    --rpc-url https://rpc.testnet.quarrychain.network --interactive
+  ```
+
+  (Checked against the live precompile; not yet run on a jailed validator.
+  If it fails, contact QuarryLabs.)
+- **Leaving:** undelegate your self-bond through the staking precompile. It
+  returns to your wallet after the 1-day unbonding period. With
+  [Foundry](https://getfoundry.sh)'s `cast` (asks for the wallet's private key):
+
+  ```bash
+  quarrychaind debug addr <your-wallet-address-without-0x>   # "Bech32 Val" line
+  cast send 0x0000000000000000000000000000000000000800 \
+    "undelegate(address,string,uint256)" \
+    <your-wallet-address> <quarryvaloper1…> 10000000000000000000000 \
+    --rpc-url https://rpc.testnet.quarrychain.network --interactive
+  ```
 
 ## How the binary is built
 
